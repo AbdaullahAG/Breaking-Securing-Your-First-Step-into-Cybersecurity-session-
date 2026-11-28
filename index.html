@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breaking & Securing | OWASP Amman Security Camp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            terminal: {
+              bg: '#0a0e14',
+              panel: '#0d1117',
+              border: '#1c2333',
+              green: '#00ff9f',
+              cyan: '#00d4ff',
+              amber: '#ffb86c',
+              red: '#ff5555',
+              purple: '#bd93f9',
+              text: '#e6edf3',
+              muted: '#8b949e',
+              dim: '#484f58'
+            }
+          },
+          fontFamily: {
+            sans: ['IBM Plex Sans Arabic', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #0a0e14;
+      color: #e6edf3;
+      font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 255, 159, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 159, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.35;
+    }
+
+    .slide {
+      display: none;
+      position: absolute;
+      inset: 0;
+      padding: 4.5rem 2.5rem 5.5rem;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    .slide.active {
+      display: block;
+      animation: fadeIn 0.35s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .terminal-box {
+      background: #0d1117;
+      border: 1px solid #1c2333;
+      border-radius: 8px;
+      position: relative;
+    }
+    .terminal-box .tb-header {
+      height: 26px;
+      background: #161b22;
+      border-bottom: 1px solid #1c2333;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+    }
+    .terminal-box .tb-header span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .btn-ctrl {
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      padding: 0.35rem 0.85rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-ctrl:hover {
+      border-color: #00ff9f;
+      color: #00ff9f;
+    }
+
+    .chain-node {
+      transition: all 0.3s ease;
+      cursor: pointer;
+      border: 1px solid #1c2333;
+    }
+    .chain-node:hover, .chain-node.active {
+      border-color: #00ff9f;
+      box-shadow: 0 0 16px #00ff9f33;
+    }
+    .chain-node.done {
+      border-color: #00d4ff66;
+      opacity: 0.9;
+    }
+
+    .myth-card { cursor: pointer; transition: all 0.25s; }
+    .myth-card:hover { border-color: #00ff9f88; }
+    .myth-card .back { display: none; }
+    .myth-card.flipped .front { display: none; }
+    .myth-card.flipped .back { display: block; }
+
+    .nist-card { cursor: pointer; transition: all 0.25s; }
+    .nist-card:hover, .nist-card.active {
+      border-color: #00ff9f;
+      box-shadow: 0 0 14px #00ff9f33;
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: linear-gradient(90deg, #00ff9f, #00d4ff);
+      transition: width 0.35s ease;
+    }
+
+    #controls {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 100;
+      background: linear-gradient(transparent, #0a0e14 40%);
+      padding: 1rem 1.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 4px;
+      border: 1px solid;
+    }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #0a0e14; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+    /* Prevent text overflow */
+    .slide h1, .slide h2, .slide h3, .slide p, .slide li {
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- TOP BAR -->
+  <div class="fixed top-0 left-0 right-0 z-50">
+    <div class="h-1 bg-[#1c2333]">
+      <div id="progress" class="progress-bar h-full" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between items-center px-5 py-1.5 text-xs font-mono text-[#8b949e] bg-[#0a0e14]/90 backdrop-blur">
+      <div class="flex items-center gap-2">
+        <span class="text-[#00ff9f]">OWASP Amman</span>
+        <span class="text-[#484f58]">│</span>
+        <span>Security Camp 2026</span>
+      </div>
+      <div id="slide-counter" class="text-[#00d4ff]">01 / 18</div>
+      <div id="chapter-label" class="text-[#ffb86c]">INTRO</div>
+    </div>
+  </div>
+
+  <!-- ===================== SLIDES ===================== -->
+
+  <!-- 0. TITLE -->
+  <section class="slide active" data-chapter="INTRO">
+    <div class="h-full flex flex-col justify-center items-center text-center max-w-4xl mx-auto">
+      <div class="terminal-box w-full max-w-2xl">
+        <div class="tb-header">
+          <span style="background:#ff5555"></span>
+          <span style="background:#ffb86c"></span>
+          <span style="background:#00ff9f"></span>
+        </div>
+        <div class="p-8">
+          <div class="font-mono text-sm text-[#8b949e] mb-5 text-left" dir="ltr">
+            <span class="text-[#00ff9f]">root@owasp-amman</span>
+            <span class="text-[#484f58]">:</span>
+            <span class="text-[#00d4ff]">~/camp</span>
+            <span class="text-[#484f58]">$ </span>
+            <span class="text-[#e6edf3]">./start_session.sh</span>
+          </div>
+          <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-2">
+            <span class="text-[#00ff9f]">Breaking</span>
+            <span class="text-[#8b949e]"> &amp; </span>
+            <span class="text-[#00d4ff]">Securing</span>
+          </h1>
+          <p class="text-xl text-[#e6edf3] mb-5">خطوتك الأولى في الأمن السيبراني</p>
+          <div class="flex flex-wrap justify-center gap-2 text-xs font-mono">
+            <span class="badge border-[#00ff9f] text-[#00ff9f]">OWASP Amman</span>
+            <span class="badge border-[#00d4ff] text-[#00d4ff]">Security Camp</span>
+            <span class="badge border-[#ffb86c] text-[#ffb86c]">Nov 2026</span>
+          </div>
+        </div>
+      </div>
+      <p class="mt-8 text-[#8b949e] text-sm max-w-lg reveal" data-reveal="1">
+        وعد الجلسة: تخرج وأنت تجيب عن ثلاثة أسئلة<br>
+        <span class="text-[#00ff9f]">ما هذا المجال فعلاً؟</span> ·
+        <span class="text-[#00d4ff]">أين أنا فيه؟</span> ·
+        <span class="text-[#ffb86c]">ماذا أفعل غداً؟</span>
+      </p>
+      <p class="mt-4 text-[#484f58] text-xs font-mono reveal" data-reveal="2">
+        «عشان تحمي، لازم تفهم كيف بينكسر.»
+      </p>
+    </div>
+  </section>
+
+  <!-- WHOAMI -->
+  <section class="slide" data-chapter="WHOAMI">
+    <div class="max-w-5xl mx-auto h-full flex flex-col justify-center">
+      <div class="font-mono text-[#00ff9f] text-xs mb-4">$ whoami</div>
+
+      <div class="flex flex-col md:flex-row gap-6 items-center md:items-start">
+        <!-- Avatar -->
+        <div class="shrink-0">
+          <div class="terminal-box p-1" style="box-shadow:0 0 20px #00d4ff33">
+            <img src="whoami.jpg" alt="Speaker" class="w-44 h-44 object-cover rounded-md" />
+          </div>
+        </div>
+
+        <!-- Bio -->
+        <div class="flex-1 min-w-0">
+          <div class="terminal-box">
+            <div class="tb-header">
+              <span style="background:#ff5555"></span>
+              <span style="background:#ffb86c"></span>
+              <span style="background:#00ff9f"></span>
+            </div>
+            <div class="p-5 space-y-3 text-sm leading-relaxed">
+              <div>
+                <div class="text-[#00d4ff] font-mono text-xs mb-1">ROLE</div>
+                <p class="font-medium">Security Engineer & Researcher | AI Solutions & Agentic Systems</p>
+              </div>
+              <div>
+                <div class="text-[#00ff9f] font-mono text-xs mb-1">OWASP</div>
+                <ul class="text-[#8b949e] space-y-1">
+                  <li>• Chapter Leader — <span class="text-[#e6edf3]">OWASP Amman Chapter</span></li>
+                  <li>• Section Lead & Co-Author — <span class="text-[#e6edf3]">OWASP GenAI Security Project</span>, Agentic Identity Maturity Model (AIMM)</li>
+                </ul>
+              </div>
+              <div>
+                <div class="text-[#ffb86c] font-mono text-xs mb-1">PROJECTS</div>
+                <ul class="text-[#8b949e] space-y-1">
+                  <li>• Creator of the <span class="text-[#e6edf3]">1st Arabic LLM Security Dataset</span></li>
+                  <li>• Author of <span class="text-[#e6edf3]">SemGuard</span> — 1st multilingual LLM security gateway</li>
+                </ul>
+              </div>
+              <div>
+                <div class="text-[#bd93f9] font-mono text-xs mb-1">CONTRIBUTIONS</div>
+                <ul class="text-[#8b949e] space-y-1">
+                  <li>• Contributor to <span class="text-[#e6edf3]">20+ OWASP projects</span>, including Top 10 for LLM and Top 10 for Agentic Applications</li>
+                  <li>• Contributor to <span class="text-[#e6edf3]">Microsoft PyRIT</span>, <span class="text-[#e6edf3]">Google Tink</span> and <span class="text-[#e6edf3]">NVIDIA Garak</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. WHO IS HERE -->
+  <section class="slide" data-chapter="CH1">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-6">
+        <div class="font-mono text-[#00ff9f] text-xs">01 // الفصل الأول</div>
+        <h2 class="text-2xl font-bold mt-1">هل هذا المجال لي؟</h2>
+        <p class="text-[#8b949e] text-sm mt-1">قبل أي معلومة… خلينا نشوف مين موجود</p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-4">
+        <div class="terminal-box reveal" data-reveal="1">
+          <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+          <div class="p-5">
+            <div class="text-[#00d4ff] font-mono text-xs mb-2">STATUS</div>
+            <h3 class="font-semibold mb-3">وين أنت اليوم؟</h3>
+            <ul class="space-y-2 text-sm text-[#8b949e]">
+              <li>▸ بدون أي خلفية</li>
+              <li>▸ بعرف الأساسيات وضايع</li>
+              <li>▸ بتدرّب وبدي أتخصص</li>
+            </ul>
+          </div>
+        </div>
+        <div class="terminal-box reveal" data-reveal="2">
+          <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+          <div class="p-5">
+            <div class="text-[#ffb86c] font-mono text-xs mb-2">MOTIVATION</div>
+            <h3 class="font-semibold mb-3">شو اللي شدّك؟</h3>
+            <ul class="space-y-2 text-sm text-[#8b949e]">
+              <li>▸ الفضول وتفكيك الأشياء</li>
+              <li>▸ الحماية ومساعدة الناس</li>
+              <li>▸ الوظائف والراتب</li>
+            </ul>
+          </div>
+        </div>
+        <div class="terminal-box reveal" data-reveal="3">
+          <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+          <div class="p-5">
+            <div class="text-[#ff5555] font-mono text-xs mb-2">FEARS</div>
+            <h3 class="font-semibold mb-3">أكبر خوف عندك؟</h3>
+            <ul class="space-y-2 text-sm text-[#8b949e]">
+              <li>▸ ما عندي برمجة</li>
+              <li>▸ ما في وظائف للمبتدئين</li>
+              <li>▸ مجال صعب ومعقد</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 terminal-box p-5 reveal" data-reveal="4" style="box-shadow:0 0 18px #00ff9f22">
+        <p class="text-center text-base">
+          <span class="text-[#00ff9f] font-mono">→</span>
+          اللي حاسس إنه ضايع، إنت بالمكان الصح.<br>
+          <span class="text-[#8b949e] text-sm">هدفنا: تطلع عارف سؤالين — وين أنا؟ وشو أول خطوة؟</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. TWO STORIES -->
+  <section class="slide" data-chapter="CH1">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-5">
+        <div class="font-mono text-[#00ff9f] text-xs">01 // الفصل الأول</div>
+        <h2 class="text-2xl font-bold mt-1">قصتان من 2026</h2>
+        <p class="text-[#8b949e] text-sm">بدون تقنية معقدة — فقط ماذا حدث وماذا نتعلم</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="terminal-box reveal" data-reveal="1">
+          <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+          <div class="p-5">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="badge border-[#ff5555] text-[#ff5555]">CANVAS</span>
+              <span class="text-xs text-[#8b949e] font-mono">May 2026</span>
+            </div>
+            <h3 class="font-semibold mb-2">ShinyHunters × Instructure</h3>
+            <ul class="space-y-1.5 text-sm text-[#8b949e]">
+              <li>• عطّلوا المنصة برسائل ابتزاز</li>
+              <li>• في فترة الامتحانات النهائية</li>
+              <li>• ادعوا ~275 مليون سجل</li>
+              <li>• الاختراق الثاني خلال 8 أشهر</li>
+            </ul>
+            <div class="mt-3 pt-3 border-t border-[#1c2333] text-xs">
+              <span class="text-[#ffb86c]">Lessons:</span>
+              <span class="text-[#8b949e]"> Timing · Third-party · Claims ≠ Facts</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="terminal-box reveal" data-reveal="2">
+          <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+          <div class="p-5">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="badge border-[#bd93f9] text-[#bd93f9]">INSTAGRAM</span>
+              <span class="text-xs text-[#8b949e] font-mono">Mar–Jun 2026</span>
+            </div>
+            <h3 class="font-semibold mb-2">AI Support Agent</h3>
+            <ul class="space-y-1.5 text-sm text-[#8b949e]">
+              <li>• روبوت AI لاستعادة الحسابات</li>
+              <li>• المهاجم يطلب إضافة بريده</li>
+              <li>• OTP يوصل لبريد المهاجم</li>
+              <li>• لا Phishing · لا Malware · لا Crypto break</li>
+            </ul>
+            <div class="mt-3 pt-3 border-t border-[#1c2333] text-xs">
+              <span class="text-[#ffb86c]">Lesson:</span>
+              <span class="text-[#8b949e]"> Logic flaw in Authentication · Over-privileged agent</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 terminal-box p-5 reveal" data-reveal="3" style="box-shadow:0 0 18px #00d4ff22">
+        <p class="text-center text-sm">
+          <span class="text-[#00d4ff] font-mono text-xs">KEY INSIGHT</span><br>
+          <span class="text-base mt-1 block">الهجومان ما احتاجوا عبقرية تقنية.<br>
+          احتاجوا ثغرة في العملية أو الإنسان أو الإعداد.<br>
+          <span class="text-[#00ff9f]">وهذا أفضل خبر لك: المجال قابل للتعلّم.</span></span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. WHAT IS CYBERSEC + CIA -->
+  <section class="slide" data-chapter="CH1">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-5">
+        <div class="font-mono text-[#00ff9f] text-xs">01 // الفصل الأول</div>
+        <h2 class="text-2xl font-bold mt-1">ما هو الأمن السيبراني؟</h2>
+      </div>
+
+      <div class="terminal-box p-5 mb-5 reveal" data-reveal="1">
+        <p class="text-base leading-relaxed">
+          حماية <span class="text-[#00ff9f]">Systems</span> و
+          <span class="text-[#00d4ff]">Networks</span> و
+          <span class="text-[#ffb86c]">Data</span> و
+          <span class="text-[#bd93f9]">People</span>
+          من الوصول أو التعطيل أو التلاعب غير المصرّح به.
+        </p>
+        <p class="text-sm text-[#8b949e] mt-2">ركّز على People: أغلب الاختراقات تبدأ من إنسان أو عملية.</p>
+      </div>
+
+      <div class="font-mono text-[#00d4ff] text-xs mb-3 reveal" data-reveal="2">CIA Triad</div>
+      <div class="grid md:grid-cols-3 gap-4 mb-5">
+        <div class="terminal-box p-5 text-center reveal" data-reveal="2" style="box-shadow:0 0 12px #00ff9f22">
+          <div class="text-3xl font-mono text-[#00ff9f] mb-1">C</div>
+          <div class="font-semibold">Confidentiality</div>
+          <div class="text-xs text-[#8b949e] mt-1">السرية</div>
+          <div class="text-xs text-[#484f58] mt-3">رصيدك يراه أنت والبنك فقط</div>
+          <div class="text-xs text-[#ff5555] mt-1">Breach → Data Leak</div>
+        </div>
+        <div class="terminal-box p-5 text-center reveal" data-reveal="3" style="box-shadow:0 0 12px #00d4ff22">
+          <div class="text-3xl font-mono text-[#00d4ff] mb-1">I</div>
+          <div class="font-semibold">Integrity</div>
+          <div class="text-xs text-[#8b949e] mt-1">السلامة</div>
+          <div class="text-xs text-[#484f58] mt-3">لا أحد يغيّر رصيدك</div>
+          <div class="text-xs text-[#ff5555] mt-1">Breach → Tampering</div>
+        </div>
+        <div class="terminal-box p-5 text-center reveal" data-reveal="4" style="box-shadow:0 0 12px #ffb86c22">
+          <div class="text-3xl font-mono text-[#ffb86c] mb-1">A</div>
+          <div class="font-semibold">Availability</div>
+          <div class="text-xs text-[#8b949e] mt-1">التوفر</div>
+          <div class="text-xs text-[#484f58] mt-3">التطبيق شغّال وقت الحاجة</div>
+          <div class="text-xs text-[#ff5555] mt-1">Breach → Ransomware / DoS</div>
+        </div>
+      </div>
+
+      <div class="reveal" data-reveal="5">
+        <div class="font-mono text-xs text-[#8b949e] mb-2">Core Terms</div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <span class="badge border-[#00ff9f] text-[#00ff9f]">Asset</span>
+          <span class="badge border-[#00d4ff] text-[#00d4ff]">Vulnerability</span>
+          <span class="badge border-[#ffb86c] text-[#ffb86c]">Threat</span>
+          <span class="badge border-[#ff5555] text-[#ff5555]">Risk</span>
+          <span class="badge border-[#bd93f9] text-[#bd93f9]">Attack Surface</span>
+          <span class="badge border-[#00ff9f] text-[#00ff9f]">Exploit</span>
+          <span class="badge border-[#00d4ff] text-[#00d4ff]">Zero-day</span>
+          <span class="badge border-[#ffb86c] text-[#ffb86c]">AuthN vs AuthZ</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. MYTHS -->
+  <section class="slide" data-chapter="CH1">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-5">
+        <div class="font-mono text-[#00ff9f] text-xs">01 // الفصل الأول</div>
+        <h2 class="text-2xl font-bold mt-1">أساطير تمنع الحائرين</h2>
+        <p class="text-[#8b949e] text-sm">اضغط على البطاقة لتكشف Reality</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-3">
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«لازم أكون هاكر عبقري»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">معظم الاختراقات الكبيرة استغلت أساسيات: Unpatched vulnerability، Stolen credentials، Weak config. المطلوب فضول ومنهج وصبر.</p>
+          </div>
+        </div>
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«الأمن يعني اختراقاً»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">أكثر الوظائف: Security Engineer، SOC Analyst، Cloud Security. الـ Offensive جزء صغير من الصورة.</p>
+          </div>
+        </div>
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«لازم أتقن البرمجة»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">يختلف حسب المسار. GRC وIAM يحتاجان أقل. لكن Python وBash يفتحان أبواباً كثيرة.</p>
+          </div>
+        </div>
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«الشهادة تساوي وظيفة»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">تفتح الباب وتعطي لغة مشتركة. الدليل العملي (Projects + Write-ups) هو اللي يحسم المقابلة.</p>
+          </div>
+        </div>
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«الـ AI سيلغي الوظائف»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">يغيّر شكلها، خصوصاً Entry-level. التفاصيل في الفصل الرابع.</p>
+          </div>
+        </div>
+        <div class="myth-card terminal-box p-4" onclick="this.classList.toggle('flipped')">
+          <div class="front">
+            <div class="text-[#ff5555] font-mono text-xs mb-1">MYTH</div>
+            <p class="font-medium text-sm">«لازم أقرر تخصصي من اليوم»</p>
+          </div>
+          <div class="back">
+            <div class="text-[#00ff9f] font-mono text-xs mb-1">REALITY</div>
+            <p class="text-sm text-[#8b949e]">لا. 6 أشهر أساسيات + تجربة كافية لتعرف ما يناسبك.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. BREAKING INTRO -->
+  <section class="slide" data-chapter="CH2">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-5">
+        <div class="font-mono text-[#ff5555] text-xs">02 // Breaking</div>
+        <h2 class="text-2xl font-bold mt-1">How does an attacker think?</h2>
+        <p class="text-[#8b949e] text-sm mt-1">We don't teach hacking. We teach the mindset: attackers are economic — they choose the easiest path.</p>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
+        <div class="terminal-box p-3 text-center reveal" data-reveal="1">
+          <div class="text-[#ff5555] font-mono text-xs mb-1">CRIME</div>
+          <div class="text-sm font-medium">Cybercriminals</div>
+          <div class="text-xs text-[#8b949e] mt-1">Money · Ransomware</div>
+        </div>
+        <div class="terminal-box p-3 text-center reveal" data-reveal="2">
+          <div class="text-[#ffb86c] font-mono text-xs mb-1">STATE</div>
+          <div class="text-sm font-medium">Nation-state</div>
+          <div class="text-xs text-[#8b949e] mt-1">Espionage · Disruption</div>
+        </div>
+        <div class="terminal-box p-3 text-center reveal" data-reveal="3">
+          <div class="text-[#bd93f9] font-mono text-xs mb-1">HACKTIVIST</div>
+          <div class="text-sm font-medium">Hacktivists</div>
+          <div class="text-xs text-[#8b949e] mt-1">Political message</div>
+        </div>
+        <div class="terminal-box p-3 text-center reveal" data-reveal="4">
+          <div class="text-[#00d4ff] font-mono text-xs mb-1">INSIDER</div>
+          <div class="text-sm font-medium">Insiders</div>
+          <div class="text-xs text-[#8b949e] mt-1">Negligence · Revenge</div>
+        </div>
+        <div class="terminal-box p-3 text-center reveal" data-reveal="5">
+          <div class="text-[#00ff9f] font-mono text-xs mb-1">AI-AIDED</div>
+          <div class="text-sm font-medium">AI-assisted</div>
+          <div class="text-xs text-[#8b949e] mt-1">Lower barrier</div>
+        </div>
+      </div>
+
+      <div class="terminal-box p-5 reveal" data-reveal="6" style="box-shadow:0 0 16px #ffb86c22">
+        <div class="font-mono text-xs text-[#ffb86c] mb-2">CRIME ECONOMICS</div>
+        <p class="text-sm leading-relaxed" dir="ltr">
+          Infostealer → Access Broker → Ransomware-as-a-Service
+        </p>
+        <p class="text-xs text-[#8b949e] mt-2">Small companies & hospitals are attractive targets: weaker defenses + valuable data.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. ATTACK CHAIN -->
+  <section class="slide" data-chapter="CH2">
+    <div class="max-w-4xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#ff5555] text-xs">02 // Breaking</div>
+        <h2 class="text-2xl font-bold mt-1">Attack Chain</h2>
+        <p class="text-[#8b949e] text-sm">Click each stage · Defender only needs to break one link</p>
+      </div>
+
+      <div class="space-y-2" id="attack-chain">
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="1" onclick="activateChain(1)">
+          <div class="font-mono text-[#00ff9f] text-base w-7 shrink-0">01</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Reconnaissance</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">OSINT on company & employees · Cut by: reduce public info + awareness</div>
+          </div>
+        </div>
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="2" onclick="activateChain(2)">
+          <div class="font-mono text-[#00ff9f] text-base w-7 shrink-0">02</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Initial Access</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">Phishing / exploit old system · Cut by: out-of-band verify + Passkeys + fast patching</div>
+          </div>
+        </div>
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="3" onclick="activateChain(3)">
+          <div class="font-mono text-[#00ff9f] text-base w-7 shrink-0">03</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Persistence + Privilege Escalation</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">Gain stronger account · Cut by: Least Privilege + identity monitoring</div>
+          </div>
+        </div>
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="4" onclick="activateChain(4)">
+          <div class="font-mono text-[#00ff9f] text-base w-7 shrink-0">04</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Lateral Movement</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">Move across the network · Cut by: Network Segmentation</div>
+          </div>
+        </div>
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="5" onclick="activateChain(5)">
+          <div class="font-mono text-[#00ff9f] text-base w-7 shrink-0">05</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Exfiltration</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">Steal customer data · Cut by: egress alerts + DLP</div>
+          </div>
+        </div>
+        <div class="chain-node terminal-box p-3.5 flex items-start gap-3" data-step="6" onclick="activateChain(6)">
+          <div class="font-mono text-[#ff5555] text-base w-7 shrink-0">06</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm">Impact (Ransomware / Leak)</div>
+            <div class="text-xs text-[#8b949e] chain-detail hidden mt-1">Encrypt + extort · Cut by: offline tested backups + Incident Response plan</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-3 text-xs font-mono text-[#484f58] text-center">
+        Avg time from Initial Access to Lateral Movement ≈ 29 min (CrowdStrike 2026)
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. FIVE PATTERNS -->
+  <section class="slide" data-chapter="CH2">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#ff5555] text-xs">02 // Breaking</div>
+        <h2 class="text-2xl font-bold mt-1">Five Patterns Cover Most Reality</h2>
+        <p class="text-[#8b949e] text-sm">Instead of 11 attack types — these five are enough</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="terminal-box p-4 reveal" data-reveal="1">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-[#ff5555] font-mono">01</span>
+            <span class="font-semibold text-sm">Social Engineering</span>
+          </div>
+          <p class="text-xs text-[#8b949e]">Human element in 62% of breaches · New: ClickFix</p>
+          <div class="mt-2 text-xs text-[#00ff9f]">Defense: out-of-band verify · Passkeys · reporting culture</div>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="2">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-[#ffb86c] font-mono">02</span>
+            <span class="font-semibold text-sm">Vulnerability Exploitation</span>
+          </div>
+          <p class="text-xs text-[#8b949e]">31% — first time it beat stolen credentials</p>
+          <div class="mt-2 text-xs text-[#00ff9f]">Defense: Asset inventory · risk-based patching</div>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="3">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-[#00d4ff] font-mono">03</span>
+            <span class="font-semibold text-sm">Credential Access</span>
+          </div>
+          <p class="text-xs text-[#8b949e]">Attacker logs in with valid account — looks legitimate</p>
+          <div class="mt-2 text-xs text-[#00ff9f]">Defense: Password manager · MFA / Passkeys</div>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="4">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-[#bd93f9] font-mono">04</span>
+            <span class="font-semibold text-sm">Third-party / Supply Chain</span>
+          </div>
+          <p class="text-xs text-[#8b949e]">~48% of breaches · Canvas example</p>
+          <div class="mt-2 text-xs text-[#00ff9f]">Defense: Vendor risk · SBOM · Least Privilege</div>
+        </div>
+        <div class="terminal-box p-4 reveal md:col-span-2 lg:col-span-1" data-reveal="5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-[#ff5555] font-mono">05</span>
+            <span class="font-semibold text-sm">Ransomware & Extortion</span>
+          </div>
+          <p class="text-xs text-[#8b949e]">End result of the patterns above · Double Extortion</p>
+          <div class="mt-2 text-xs text-[#00ff9f]">Defense: 3-2-1 backups · segmentation · IR plan</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. LIVE LOG -->
+  <section class="slide" data-chapter="CH2">
+    <div class="max-w-4xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#ff5555] text-xs">02 // Activity</div>
+        <h2 class="text-2xl font-bold mt-1">Read the Log like a Defender</h2>
+        <p class="text-[#8b949e] text-sm">What happened? Which stage? What would have stopped it?</p>
+      </div>
+
+      <div class="terminal-box reveal" data-reveal="1">
+        <div class="tb-header"><span style="background:#ff5555"></span><span style="background:#ffb86c"></span><span style="background:#00ff9f"></span></div>
+        <div class="p-4 font-mono text-xs leading-relaxed text-[#8b949e]" dir="ltr">
+          <div><span class="text-[#484f58]">10:02:11</span>  <span class="text-[#ff5555]">login failed</span>   user=sara  ip=203.0.113.9</div>
+          <div><span class="text-[#484f58]">10:02:14</span>  <span class="text-[#ff5555]">login failed</span>   user=sara  ip=203.0.113.9</div>
+          <div><span class="text-[#484f58]">10:02:17</span>  <span class="text-[#ff5555]">login failed</span>   user=sara  ip=203.0.113.9</div>
+          <div><span class="text-[#484f58]">10:02:21</span>  <span class="text-[#00ff9f]">login success</span>  user=sara  ip=203.0.113.9</div>
+          <div><span class="text-[#484f58]">10:03:05</span>  <span class="text-[#ffb86c]">mailbox rule created</span>: forward all → external</div>
+          <div><span class="text-[#484f58]">10:03:40</span>  <span class="text-[#ff5555]">large export</span>: 4,200 emails</div>
+        </div>
+      </div>
+
+      <div class="mt-4 grid md:grid-cols-3 gap-3">
+        <div class="terminal-box p-4 reveal" data-reveal="2">
+          <div class="text-[#00d4ff] font-mono text-xs mb-1">WHAT HAPPENED</div>
+          <p class="text-sm">Password spray → success → mailbox rule → mass export</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="3">
+          <div class="text-[#ffb86c] font-mono text-xs mb-1">CHAIN STAGE</div>
+          <p class="text-sm">Credential Access → Persistence → Exfiltration</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="4">
+          <div class="text-[#00ff9f] font-mono text-xs mb-1">CONTROLS</div>
+          <p class="text-sm">MFA · lockout · alert on new rules · alert on large export</p>
+        </div>
+      </div>
+
+      <div class="mt-3 text-center text-sm text-[#8b949e] reveal" data-reveal="5">
+        What you just did is the job of a <span class="text-[#00ff9f]">SOC Analyst</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. LEGAL -->
+  <section class="slide" data-chapter="CH2">
+    <div class="max-w-3xl mx-auto h-full flex flex-col justify-center">
+      <div class="terminal-box p-8 text-center" style="box-shadow:0 0 24px #ff555533">
+        <div class="text-[#ff5555] font-mono text-sm mb-3">// LEGAL RED LINE</div>
+        <h2 class="text-2xl font-bold mb-4">Authorization is everything</h2>
+        <p class="text-[#8b949e] leading-relaxed mb-5 text-sm">
+          Never test a system you don't own or have written permission for.<br>
+          Use training platforms and Bug Bounty programs only within their written scope.
+        </p>
+        <div class="text-sm border-t border-[#1c2333] pt-4 text-[#ffb86c]">
+          Violation can lead to prosecution under Jordan's Cybercrime Law<br>
+          even with good intentions.
+        </div>
+        <p class="mt-3 text-xs text-[#484f58]">
+          Found a vulnerability by accident? Don't exploit or publish. Report via official channels or National Cyber Security Center.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. SECURING LAYERS -->
+  <section class="slide" data-chapter="CH3">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00d4ff] text-xs">03 // Securing</div>
+        <h2 class="text-2xl font-bold mt-1">Defense in Depth</h2>
+        <p class="text-[#8b949e] text-sm">No silver bullet. Layers. Basics first.</p>
+      </div>
+
+      <div class="space-y-2 mb-5">
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#00ff9f] shrink-0">Identity / User</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#00ff9f] w-full"></div></div>
+        </div>
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#00d4ff] shrink-0">Endpoint</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#00d4ff] w-4/5"></div></div>
+        </div>
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#ffb86c] shrink-0">Network</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#ffb86c] w-3/5"></div></div>
+        </div>
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#bd93f9] shrink-0">Application</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#bd93f9] w-2/5"></div></div>
+        </div>
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#ff5555] shrink-0">Data</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#ff5555] w-1/3"></div></div>
+        </div>
+        <div class="terminal-box p-3 flex items-center gap-4">
+          <div class="w-36 text-xs font-mono text-[#00ff9f] shrink-0">Detect & Respond</div>
+          <div class="flex-1 h-2 bg-[#1c2333] rounded overflow-hidden"><div class="h-full bg-[#00ff9f] w-full"></div></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
+        <div class="terminal-box p-3 reveal" data-reveal="1"><span class="text-[#00ff9f]">MFA / Passkeys</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="2"><span class="text-[#00d4ff]">Fast Patching</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="3"><span class="text-[#ffb86c]">3-2-1 Backups</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="4"><span class="text-[#bd93f9]">Least Privilege</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="5"><span class="text-[#00ff9f]">Logging & Alerts</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="6"><span class="text-[#00d4ff]">IR Plan</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="7"><span class="text-[#ffb86c]">Reporting Culture</span></div>
+        <div class="terminal-box p-3 reveal" data-reveal="8"><span class="text-[#8b949e]">Assume Breach</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. NIST -->
+  <section class="slide" data-chapter="CH3">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00d4ff] text-xs">03 // Securing</div>
+        <h2 class="text-2xl font-bold mt-1">NIST CSF 2.0 → Jobs</h2>
+        <p class="text-[#8b949e] text-sm">Click a function to see the question, daily work, and roles</p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-3" id="nist-grid">
+        <div class="nist-card terminal-box p-4" data-nist="govern" onclick="showNist('govern')">
+          <div class="font-mono text-[#bd93f9] text-xs">GOVERN</div>
+          <div class="font-semibold mt-1 text-sm">Who decides? Policy?</div>
+        </div>
+        <div class="nist-card terminal-box p-4" data-nist="identify" onclick="showNist('identify')">
+          <div class="font-mono text-[#ffb86c] text-xs">IDENTIFY</div>
+          <div class="font-semibold mt-1 text-sm">What do we own? What threatens it?</div>
+        </div>
+        <div class="nist-card terminal-box p-4" data-nist="protect" onclick="showNist('protect')">
+          <div class="font-mono text-[#00ff9f] text-xs">PROTECT</div>
+          <div class="font-semibold mt-1 text-sm">How do we prevent?</div>
+        </div>
+        <div class="nist-card terminal-box p-4" data-nist="detect" onclick="showNist('detect')">
+          <div class="font-mono text-[#00d4ff] text-xs">DETECT</div>
+          <div class="font-semibold mt-1 text-sm">How do we know it's happening?</div>
+        </div>
+        <div class="nist-card terminal-box p-4" data-nist="respond" onclick="showNist('respond')">
+          <div class="font-mono text-[#ff5555] text-xs">RESPOND</div>
+          <div class="font-semibold mt-1 text-sm">What do we do now?</div>
+        </div>
+        <div class="nist-card terminal-box p-4" data-nist="recover" onclick="showNist('recover')">
+          <div class="font-mono text-[#ffb86c] text-xs">RECOVER</div>
+          <div class="font-semibold mt-1 text-sm">How do we get back?</div>
+        </div>
+      </div>
+
+      <div id="nist-detail" class="mt-4 terminal-box p-5 hidden">
+        <div id="nist-content"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12. TRENDS -->
+  <section class="slide" data-chapter="CH4">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#ffb86c] text-xs">04 // Where is the field going?</div>
+        <h2 class="text-2xl font-bold mt-1">2026 Trends · What it means for you</h2>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-3 text-sm">
+        <div class="terminal-box p-4 reveal" data-reveal="1">
+          <div class="text-[#00ff9f] font-mono text-xs">01 AI accelerates both sides</div>
+          <p class="mt-1 text-[#8b949e]">Basics + use AI as a tool + always verify output</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="2">
+          <div class="text-[#ff5555] font-mono text-xs">02 Vulnerability flood</div>
+          <p class="mt-1 text-[#8b949e]">Exposure management · prioritization · CISA KEV</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="3">
+          <div class="text-[#00d4ff] font-mono text-xs">03 Identity is the new perimeter</div>
+          <p class="mt-1 text-[#8b949e]">IAM · Passkeys · Machine & Agent Identity</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="4">
+          <div class="text-[#bd93f9] font-mono text-xs">04 AI Agents = new attack surface</div>
+          <p class="mt-1 text-[#8b949e]">AppSec + AI fundamentals + coding</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="5">
+          <div class="text-[#ffb86c] font-mono text-xs">05 Platform consolidation</div>
+          <p class="mt-1 text-[#8b949e]">Python · APIs · Automation · Integration</p>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="6">
+          <div class="text-[#00ff9f] font-mono text-xs">06 Post-Quantum + Regulation</div>
+          <p class="mt-1 text-[#8b949e]">Crypto-Agility · GRC · Privacy</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13. MARKET -->
+  <section class="slide" data-chapter="CH4">
+    <div class="max-w-4xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#ffb86c] text-xs">04 // Job Market</div>
+        <h2 class="text-2xl font-bold mt-1">Honest Picture</h2>
+      </div>
+
+      <div class="terminal-box p-5 mb-4 reveal" data-reveal="1" style="box-shadow:0 0 16px #ffb86c22">
+        <div class="font-mono text-xs text-[#ffb86c] mb-3">EXPERIENCE PARADOX · AI Workforce Consortium 2026</div>
+        <div class="flex justify-around text-center">
+          <div>
+            <div class="text-3xl font-bold text-[#00ff9f]">+65%</div>
+            <div class="text-xs text-[#8b949e]">Senior roles</div>
+          </div>
+          <div class="text-[#484f58] text-2xl self-center">vs</div>
+          <div>
+            <div class="text-3xl font-bold text-[#ff5555]">+5.9%</div>
+            <div class="text-xs text-[#8b949e]">Entry-level roles</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="terminal-box p-4 reveal" data-reveal="2">
+          <div class="text-sm font-semibold mb-2">What sets you apart</div>
+          <ul class="text-xs text-[#8b949e] space-y-1.5">
+            <li>• Strong fundamentals (Networking · Linux · Web)</li>
+            <li>• Practical proof (Labs · CTF · GitHub)</li>
+            <li>• Python + Bash + Automation</li>
+            <li>• AI literacy (use it + verify it)</li>
+            <li>• Writing & communication</li>
+          </ul>
+        </div>
+        <div class="terminal-box p-4 reveal" data-reveal="3">
+          <div class="text-sm font-semibold mb-2">Jordan 2026</div>
+          <ul class="text-xs text-[#8b949e] space-y-1.5">
+            <li>• 2,391 incidents H1 2026 (+5.7%)</li>
+            <li>• «Nashama Al-Cyber» camp</li>
+            <li>• National Strategy 2025–2028</li>
+            <li>• Check real LinkedIn requirements</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14. FIVE FAMILIES -->
+  <section class="slide" data-chapter="CH5">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00ff9f] text-xs">05 // Choose & Start</div>
+        <h2 class="text-2xl font-bold mt-1">Five Families · Which fits you?</h2>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="terminal-box p-4 text-center reveal" data-reveal="1">
+          <div class="text-[#ff5555] font-mono text-xs mb-2">RED</div>
+          <div class="font-semibold text-sm">Offensive</div>
+          <div class="text-xs text-[#8b949e] mt-2">Love breaking things & understanding how they fail</div>
+        </div>
+        <div class="terminal-box p-4 text-center reveal" data-reveal="2">
+          <div class="text-[#00d4ff] font-mono text-xs mb-2">BLUE</div>
+          <div class="font-semibold text-sm">Defensive</div>
+          <div class="text-xs text-[#8b949e] mt-2">Love puzzles, evidence, working under pressure</div>
+        </div>
+        <div class="terminal-box p-4 text-center reveal" data-reveal="3">
+          <div class="text-[#00ff9f] font-mono text-xs mb-2">ENG</div>
+          <div class="font-semibold text-sm">Engineering</div>
+          <div class="text-xs text-[#8b949e] mt-2">Love building systems & automation</div>
+        </div>
+        <div class="terminal-box p-4 text-center reveal" data-reveal="4">
+          <div class="text-[#ffb86c] font-mono text-xs mb-2">GRC</div>
+          <div class="font-semibold text-sm">Governance</div>
+          <div class="text-xs text-[#8b949e] mt-2">Love structure, writing, persuasion</div>
+        </div>
+        <div class="terminal-box p-4 text-center reveal" data-reveal="5">
+          <div class="text-[#bd93f9] font-mono text-xs mb-2">NEW</div>
+          <div class="font-semibold text-sm">Emerging</div>
+          <div class="text-xs text-[#8b949e] mt-2">Love being early in a new domain</div>
+        </div>
+      </div>
+
+      <div class="mt-5 text-center text-sm text-[#8b949e] reveal" data-reveal="6">
+        No “best” role · only the role that fits your temperament
+      </div>
+    </div>
+  </section>
+
+  <!-- 15. PATH QUIZ -->
+  <section class="slide" data-chapter="CH5">
+    <div class="max-w-3xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00ff9f] text-xs">05 // Path Quiz</div>
+        <h2 class="text-2xl font-bold mt-1">6 Questions · 3 Minutes</h2>
+        <p class="text-[#8b949e] text-sm">A Offensive · B Defensive · C Engineering · D GRC · E Emerging</p>
+      </div>
+
+      <div class="terminal-box p-5">
+        <div class="text-xs font-mono text-[#00d4ff] mb-2">Q1</div>
+        <p class="mb-3 text-sm">Free Friday afternoon — what do you do?</p>
+        <div class="space-y-2 text-sm">
+          <button class="quiz-opt w-full text-right px-3 py-2 rounded border border-[#1c2333] hover:border-[#00ff9f] transition" data-a="A">A) Take something apart or play a technical puzzle game</button>
+          <button class="quiz-opt w-full text-right px-3 py-2 rounded border border-[#1c2333] hover:border-[#00ff9f] transition" data-a="B">B) Watch a documentary about a case and try to solve it</button>
+          <button class="quiz-opt w-full text-right px-3 py-2 rounded border border-[#1c2333] hover:border-[#00ff9f] transition" data-a="C">C) Build a small project or automate something annoying</button>
+          <button class="quiz-opt w-full text-right px-3 py-2 rounded border border-[#1c2333] hover:border-[#00ff9f] transition" data-a="D">D) Organize a plan, write, or persuade someone</button>
+          <button class="quiz-opt w-full text-right px-3 py-2 rounded border border-[#1c2333] hover:border-[#00ff9f] transition" data-a="E">E) Try a new AI tool and try to break it</button>
+        </div>
+      </div>
+
+      <div id="quiz-result" class="mt-4 terminal-box p-5 hidden text-center">
+        <div class="font-mono text-[#00ff9f] text-xs mb-2">RESULT</div>
+        <div id="result-text" class="text-base"></div>
+        <p class="text-xs text-[#8b949e] mt-2">Not a final judgment · try the top two paths</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16. TASTE + ROADMAP -->
+  <section class="slide" data-chapter="CH5">
+    <div class="max-w-5xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00ff9f] text-xs">05 // Start</div>
+        <h2 class="text-2xl font-bold mt-1">Taste Tasks · Try before you decide</h2>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3 mb-5 text-sm">
+        <div class="terminal-box p-4">
+          <div class="text-[#ff5555] font-mono text-xs">Offensive</div>
+          <p class="mt-1 text-[#8b949e]">5 PortSwigger labs + one write-up</p>
+        </div>
+        <div class="terminal-box p-4">
+          <div class="text-[#00d4ff] font-mono text-xs">Defensive</div>
+          <p class="mt-1 text-[#8b949e]">LetsDefend / CyberDefenders challenge</p>
+        </div>
+        <div class="terminal-box p-4">
+          <div class="text-[#00ff9f] font-mono text-xs">Engineering</div>
+          <p class="mt-1 text-[#8b949e]">Python script that parses a log → GitHub</p>
+        </div>
+        <div class="terminal-box p-4">
+          <div class="text-[#ffb86c] font-mono text-xs">GRC</div>
+          <p class="mt-1 text-[#8b949e]">Risk register for a food-delivery app</p>
+        </div>
+        <div class="terminal-box p-4">
+          <div class="text-[#bd93f9] font-mono text-xs">AI Security</div>
+          <p class="mt-1 text-[#8b949e]">Threat model for a support chatbot</p>
+        </div>
+      </div>
+
+      <div class="terminal-box p-5">
+        <div class="font-mono text-xs text-[#00ff9f] mb-3">ROADMAP</div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center text-xs">
+          <div>
+            <div class="text-[#00d4ff] font-mono">0–2 mo</div>
+            <div class="text-[#8b949e] mt-1">Fundamentals<br>Network · Linux · Python</div>
+          </div>
+          <div>
+            <div class="text-[#ffb86c] font-mono">2–4 mo</div>
+            <div class="text-[#8b949e] mt-1">Taste<br>2–3 short tasks</div>
+          </div>
+          <div>
+            <div class="text-[#00ff9f] font-mono">4–9 mo</div>
+            <div class="text-[#8b949e] mt-1">Specialize<br>+ mid-level cert</div>
+          </div>
+          <div>
+            <div class="text-[#bd93f9] font-mono">Always</div>
+            <div class="text-[#8b949e] mt-1">Proof<br>GitHub · CTF · Writing</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 17. COMMITMENTS -->
+  <section class="slide" data-chapter="CH5">
+    <div class="max-w-4xl mx-auto">
+      <div class="mb-4">
+        <div class="font-mono text-[#00ff9f] text-xs">05 // Your Commitments</div>
+        <h2 class="text-2xl font-bold mt-1">7 Days · 30 Days · 6 Months</h2>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-4">
+        <div class="terminal-box p-5 reveal" data-reveal="1" style="box-shadow:0 0 14px #00ff9f22">
+          <div class="font-mono text-[#00ff9f] text-sm mb-3">7 DAYS</div>
+          <ul class="text-sm text-[#8b949e] space-y-2">
+            <li>• Enable 2FA / Passkeys</li>
+            <li>• Training platform account + first room</li>
+            <li>• Pick two paths to taste</li>
+          </ul>
+        </div>
+        <div class="terminal-box p-5 reveal" data-reveal="2" style="box-shadow:0 0 14px #00d4ff22">
+          <div class="font-mono text-[#00d4ff] text-sm mb-3">30 DAYS</div>
+          <ul class="text-sm text-[#8b949e] space-y-2">
+            <li>• Finish fundamentals path</li>
+            <li>• One taste task + deliverable</li>
+            <li>• Join a community (OWASP / CTF)</li>
+          </ul>
+        </div>
+        <div class="terminal-box p-5 reveal" data-reveal="3" style="box-shadow:0 0 14px #ffb86c22">
+          <div class="font-mono text-[#ffb86c] text-sm mb-3">6 MONTHS</div>
+          <ul class="text-sm text-[#8b949e] space-y-2">
+            <li>• 2–3 taste tasks</li>
+            <li>• One project on GitHub</li>
+            <li>• Cert or 3 write-ups or CTF</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-5 text-center text-sm text-[#8b949e] reveal" data-reveal="4">
+        Write your commitments now — before you leave the room
+      </div>
+    </div>
+  </section>
+
+  <!-- 18. CLOSING -->
+  <section class="slide" data-chapter="END">
+    <div class="max-w-3xl mx-auto h-full flex flex-col justify-center text-center">
+      <div class="terminal-box p-8" style="box-shadow:0 0 24px #00ff9f33">
+        <div class="font-mono text-[#00ff9f] text-sm mb-4">// SESSION COMPLETE</div>
+        <h2 class="text-xl font-bold mb-5">Five Messages to Remember</h2>
+        <div class="space-y-2.5 text-right text-sm leading-relaxed" dir="rtl">
+          <p><span class="text-[#00ff9f] font-mono">01</span> المجال قابل للتعلّم · الأساسيات تُسقط معظم الهجمات</p>
+          <p><span class="text-[#00d4ff] font-mono">02</span> الهجوم اقتصاد · المهاجم يختار الأسهل</p>
+          <p><span class="text-[#ffb86c] font-mono">03</span> الـ AI يسرّع الطرفين · الإنسان اللي يفهم ويتحقق هو الأثمن</p>
+          <p><span class="text-[#bd93f9] font-mono">04</span> السوق يطلب مهارات ودليل عملي · الباب يتغير وما بينسكر</p>
+          <p><span class="text-[#00ff9f] font-mono">05</span> ابدأ اليوم وبشكل قانوني: Fundamentals ← Taste ← Specialize</p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-[#1c2333] text-[#8b949e] text-sm">
+          «Breaking teaches you how to think. Securing is the profession.<br>
+          Whoever understands both is not afraid of new tools.»
+        </div>
+      </div>
+      <p class="mt-5 font-mono text-xs text-[#484f58]">OWASP Amman · Security Camp 2026</p>
+    </div>
+  </section>
+
+  <!-- CONTROLS -->
+  <div id="controls">
+    <div class="flex items-center gap-2">
+      <button class="btn-ctrl" onclick="prevSlide()">← Prev</button>
+      <button class="btn-ctrl" onclick="nextSlide()">Next →</button>
+      <button class="btn-ctrl" onclick="revealNext()">Reveal</button>
+      <button class="btn-ctrl" onclick="revealAll()">All</button>
+    </div>
+    <div class="flex items-center gap-3 text-xs font-mono text-[#8b949e]">
+      <span id="reveal-status">reveal 0/0</span>
+      <span class="text-[#484f58]">│</span>
+      <span>← → Space R F</span>
+    </div>
+    <div>
+      <button class="btn-ctrl" onclick="toggleFullscreen()">Fullscreen</button>
+    </div>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    let current = 0;
+    let revealIndex = 0;
+
+    function updateUI() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      const total = slides.length;
+      document.getElementById('slide-counter').textContent =
+        String(current + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+      document.getElementById('progress').style.width = ((current / (total - 1)) * 100) + '%';
+      document.getElementById('chapter-label').textContent = slides[current].dataset.chapter || '';
+
+      const reveals = slides[current].querySelectorAll('.reveal');
+      revealIndex = 0;
+      reveals.forEach(r => r.classList.remove('visible'));
+      updateRevealStatus();
+    }
+
+    function nextSlide() {
+      if (current < slides.length - 1) { current++; updateUI(); }
+    }
+    function prevSlide() {
+      if (current > 0) { current--; updateUI(); }
+    }
+
+    function revealNext() {
+      const reveals = slides[current].querySelectorAll('.reveal');
+      if (revealIndex < reveals.length) {
+        reveals[revealIndex].classList.add('visible');
+        revealIndex++;
+        updateRevealStatus();
+      } else {
+        nextSlide();
+      }
+    }
+    function revealAll() {
+      const reveals = slides[current].querySelectorAll('.reveal');
+      reveals.forEach(r => r.classList.add('visible'));
+      revealIndex = reveals.length;
+      updateRevealStatus();
+    }
+    function updateRevealStatus() {
+      const reveals = slides[current].querySelectorAll('.reveal');
+      document.getElementById('reveal-status').textContent = 'reveal ' + revealIndex + '/' + reveals.length;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) {
+        e.preventDefault();
+        const reveals = slides[current].querySelectorAll('.reveal');
+        if (revealIndex < reveals.length) revealNext();
+        else nextSlide();
+      }
+      if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prevSlide(); }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); revealNext(); }
+      if (e.key === 'a' || e.key === 'A') { e.preventDefault(); revealAll(); }
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
+    });
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen();
+    }
+
+    function activateChain(step) {
+      document.querySelectorAll('.chain-node').forEach(n => {
+        n.classList.remove('active');
+        const s = parseInt(n.dataset.step);
+        if (s < step) n.classList.add('done');
+        else n.classList.remove('done');
+      });
+      const node = document.querySelector(`.chain-node[data-step="${step}"]`);
+      if (node) {
+        node.classList.add('active');
+        const detail = node.querySelector('.chain-detail');
+        if (detail) detail.classList.toggle('hidden');
+      }
+    }
+
+    const nistData = {
+      govern: { title: 'GOVERN', q: 'Who decides? What is the policy?', work: 'Policies, risk assessment, reporting to leadership', roles: 'GRC · Privacy/DPO · CISO office' },
+      identify: { title: 'IDENTIFY', q: 'What do we own? What threatens it?', work: 'Asset inventory, exposure & vulnerability management', roles: 'Vulnerability / Exposure Analyst · Risk Analyst' },
+      protect: { title: 'PROTECT', q: 'How do we prevent?', work: 'Identity, secure config, encryption, secure development', roles: 'Security / Cloud / AppSec / IAM Engineer' },
+      detect: { title: 'DETECT', q: 'How do we know it is happening?', work: 'Monitoring, detection rules, threat hunting', roles: 'SOC Analyst · Detection Engineer · Threat Hunter' },
+      respond: { title: 'RESPOND', q: 'What do we do right now?', work: 'Containment, investigation, communication', roles: 'Incident Responder · DFIR' },
+      recover: { title: 'RECOVER', q: 'How do we get back?', work: 'Restoration, lessons learned, continuity', roles: 'Resilience / BCP / DR' }
+    };
+
+    function showNist(key) {
+      document.querySelectorAll('.nist-card').forEach(c => c.classList.remove('active'));
+      document.querySelector(`[data-nist="${key}"]`).classList.add('active');
+      const d = nistData[key];
+      document.getElementById('nist-detail').classList.remove('hidden');
+      document.getElementById('nist-content').innerHTML = `
+        <div class="font-mono text-[#00ff9f] text-sm mb-2">${d.title}</div>
+        <p class="text-base mb-2">${d.q}</p>
+        <p class="text-sm text-[#8b949e] mb-1"><span class="text-[#00d4ff]">Daily work:</span> ${d.work}</p>
+        <p class="text-sm text-[#8b949e]"><span class="text-[#ffb86c]">Related roles:</span> ${d.roles}</p>
+      `;
+    }
+
+    document.querySelectorAll('.quiz-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.querySelectorAll('.quiz-opt').forEach(b => {
+          b.classList.remove('border-[#00ff9f]', 'bg-[#00ff9f]/10');
+        });
+        btn.classList.add('border-[#00ff9f]', 'bg-[#00ff9f]/10');
+        const map = { A: 'Offensive (Red)', B: 'Defensive (Blue)', C: 'Engineering', D: 'GRC', E: 'Emerging (AI / OT)' };
+        document.getElementById('quiz-result').classList.remove('hidden');
+        document.getElementById('result-text').textContent = 'Closest path based on your answer: ' + map[btn.dataset.a];
+      });
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
